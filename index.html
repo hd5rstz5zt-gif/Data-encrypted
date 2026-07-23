@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    background: #12181f;
+    color: #ece6da;
+  }
+  .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; }
+  button { font-family: inherit; }
+
+  .screen {
+    min-height: 100vh;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 20%, #1c2530 0%, #12181f 60%, #0d1218 100%);
+  }
+  .screen.visible { display: flex; }
+
+  .card {
+    width: 100%;
+    max-width: 380px;
+    background: #161e27;
+    border: 1px solid #2a3441;
+    border-radius: 4px;
+    padding: 36px 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .card.shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  .seal {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(145deg, #c9994f, #9c7333);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 18px;
+    box-shadow: 0 4px 14px rgba(185,141,66,0.35);
+  }
+  .card h1 {
+    text-align: center; font-size: 21px; font-weight: 600;
+    letter-spacing: 0.02em; margin: 0 0 6px; color: #ece6da;
+  }
+  .card p.sub {
+    text-align: center; font-size: 13px; color: #7c8797;
+    margin: 0 0 24px; letter-spacing: 0.03em;
+  }
+  .field-label {
+    display: block; font-size: 11px; letter-spacing: 0.08em; color: #7c8797;
+    text-transform: uppercase; margin: 0 0 6px;
+  }
+  .text-input {
+    width: 100%; background: #0d1218; border: 1px solid #2a3441;
+    border-radius: 3px; color: #ece6da; font-size: 15px;
+    padding: 11px 13px; outline: none; margin-bottom: 16px; font-family: inherit;
+  }
+  .text-input.mono { letter-spacing: 0.1em; }
+  .text-input::placeholder { color: #566072; }
+  .btn-brass {
+    width: 100%; background: #b98d42; color: #161e27; border: none;
+    border-radius: 3px; padding: 12px 14px; font-size: 13px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  }
+  .btn-brass:disabled { opacity: 0.6; cursor: default; }
+  #error-msg-accounts, #error-msg-password, #error-msg-create {
+    color: #a1594a; font-size: 12px; text-align: center; margin-top: 4px;
+    letter-spacing: 0.03em; min-height: 14px;
+  }
+
+  /* ---------- Account picker ---------- */
+  .account-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 8px;
+  }
+  .account-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    cursor: pointer; background: none; border: none; color: inherit; padding: 6px 2px;
+    position: relative;
+  }
+  .avatar {
+    width: 60px; height: 60px; border-radius: 50%; object-fit: cover;
+    border: 2px solid #2a3441; background: #0d1218;
+  }
+  .avatar-placeholder {
+    width: 60px; height: 60px; border-radius: 50%; border: 2px dashed #3a4554;
+    display: flex; align-items: center; justify-content: center; color: #566072;
+  }
+  .account-name {
+    font-size: 12px; color: #d8d2c4; text-align: center;
+    max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .add-tile .avatar-placeholder { border-color: #b98d42; color: #b98d42; }
+  .add-tile .account-name { color: #b98d42; }
+  .delete-x {
+    position: absolute; top: -2px; right: 6px; width: 18px; height: 18px; border-radius: 50%;
+    background: #1b2430; border: 1px solid #2a3441; color: #a1594a; font-size: 11px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  /* ---------- Avatar picker on create screen ---------- */
+  .avatar-picker { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; }
+  .avatar-picker .avatar-preview {
+    width: 76px; height: 76px; border-radius: 50%; object-fit: cover;
+    border: 2px solid #2a3441; background: #0d1218; margin-bottom: 10px;
+  }
+  .avatar-picker .avatar-preview-placeholder {
+    width: 76px; height: 76px; border-radius: 50%; border: 2px dashed #3a4554;
+    display: flex; align-items: center; justify-content: center; color: #566072;
+    margin-bottom: 10px;
+  }
+  .choose-photo-btn {
+    background: transparent; border: 1px solid #2a3441; color: #d8d2c4; border-radius: 3px;
+    padding: 7px 12px; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  /* ---------- Password screen identity ---------- */
+  .identity-row { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; }
+  .identity-row img.avatar, .identity-row .avatar-placeholder { width: 64px; height: 64px; margin-bottom: 10px; }
+
+  .back-link {
+    display: block; text-align: center; color: #566072; font-size: 12px;
+    margin-top: 14px; cursor: pointer; background: none; border: none; width: 100%;
+  }
+
+  /* ---------- App layout ---------- */
+  #app { min-height: 100vh; display: none; flex-direction: column; }
+  #app.visible { display: flex; }
+
+  #top-tabs {
+    display: flex; gap: 4px; padding: 10px 18px; border-bottom: 1px solid #202b38;
+    background: #0f151c;
+  }
+  .tab-btn {
+    background: transparent; border: none; color: #7c8797; font-size: 12px;
+    letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 14px; border-radius: 3px;
+    cursor: pointer; font-weight: 600;
+  }
+  .tab-btn.active { background: #1b2430; color: #b98d42; }
+
+  #app-content { flex: 1; display: flex; min-height: 0; }
+  .view { flex: 1; display: none; min-height: 0; }
+  .view.visible { display: flex; }
+
+  #sidebar {
+    width: 100%; border-right: none;
+    display: flex; flex-direction: column; background: #000;
+  }
+  #notes-header { padding: 16px 20px 4px; }
+  #notes-header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .icon-circle {
+    width: 34px; height: 34px; border-radius: 50%; background: #1c1c1e; border: none;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; color: #ece6da;
+  }
+  #notes-header h1 {
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 34px; font-weight: 800; margin: 0 0 4px; color: #fff; letter-spacing: -0.01em;
+  }
+  #notes-header .subtitle {
+    font-size: 14px; color: #8e8e93; margin: 0 0 18px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  }
+  .group-label {
+    font-size: 22px; font-weight: 800; color: #fff; margin: 22px 0 10px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  }
+  #notes-list {
+    flex: 1; overflow-y: auto; padding: 0 20px 100px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  }
+  #notes-list::-webkit-scrollbar { width: 0; }
+  .note-group {
+    background: #1c1c1e; border-radius: 14px; overflow: hidden; margin-bottom: 6px;
+  }
+  .note-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; cursor: pointer; border-radius: 0; border-left: none;
+    border-bottom: 1px solid #2c2c2e; margin-bottom: 0;
+  }
+  .note-group .note-item:last-child { border-bottom: none; }
+  .note-item.active { background: #2c2c2e; }
+  .note-item .ntext { min-width: 0; flex: 1; }
+  .note-item .title {
+    font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .note-item .meta {
+    font-size: 14px; color: #8e8e93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .note-item .meta .folder-ic { flex-shrink: 0; opacity: 0.8; }
+  .note-item .preview { color: #8e8e93; }
+  .note-item .thumb {
+    width: 46px; height: 46px; border-radius: 6px; background: #2c2c2e;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #48484a;
+  }
+  .empty-state { color: #8e8e93; font-size: 15px; padding: 40px 10px; text-align: center; line-height: 1.5; }
+
+  #bottom-bar {
+    position: sticky; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(0,0,0,0.85); backdrop-filter: blur(10px); border-top: 1px solid #1c1c1e;
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  }
+  #bottom-search-pill {
+    flex: 1; display: flex; align-items: center; gap: 8px; background: #1c1c1e;
+    border-radius: 12px; padding: 9px 12px; color: #8e8e93;
+  }
+  #bottom-search-pill input {
+    flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 15px;
+    font-family: inherit;
+  }
+  #bottom-search-pill input::placeholder { color: #8e8e93; }
+  #compose-btn {
+    width: 34px; height: 34px; border-radius: 50%; background: #1c1c1e; border: none;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; color: #ece6da; flex-shrink: 0;
+  }
+
+  #chat-sidebar {
+    width: 280px; min-width: 280px; border-right: 1px solid #202b38; background: #161e27;
+    display: flex; flex-direction: column;
+  }
+  #friends-list { flex: 1; overflow-y: auto; padding: 0 10px 16px; }
+  #friends-list::-webkit-scrollbar { width: 8px; }
+  #friends-list::-webkit-scrollbar-thumb { background: #2a3441; border-radius: 4px; }
+  .friend-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 3px;
+    cursor: pointer; margin-bottom: 4px; border-left: 2px solid transparent;
+  }
+  .friend-item.active { background: #1b2430; border-left: 2px solid #b98d42; }
+  .friend-item .avatar, .friend-item .avatar-placeholder { width: 32px; height: 32px; }
+  .friend-item .fname { font-size: 14px; color: #ece6da; }
+
+  #editor, #chat-thread { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #editor-header, #chat-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px; border-bottom: 1px solid #202b38;
+  }
+  #chat-header { gap: 10px; }
+  #chat-header .avatar, #chat-header .avatar-placeholder { width: 34px; height: 34px; }
+  #chat-header .fname { font-size: 17px; font-weight: 600; }
+  #note-title {
+    background: transparent; border: none; outline: none; color: #ece6da;
+    font-size: 22px; font-family: inherit; font-weight: 600; flex: 1;
+  }
+  #note-title::placeholder { color: #4a5468; }
+  #delete-btn {
+    background: transparent; border: 1px solid #2a3441; border-radius: 3px;
+    padding: 8px; cursor: pointer; color: #a1594a; display: flex;
+  }
+  #note-content {
+    flex: 1; background: transparent; border: none; outline: none; resize: none;
+    color: #d8d2c4; font-size: 15px; line-height: 1.7; padding: 24px 28px;
+  }
+  #note-content::placeholder { color: #4a5468; }
+  #empty-editor, #empty-chat {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; color: #566072; gap: 10px; font-size: 14px;
+  }
+
+  /* ---------- Chat ---------- */
+  #chat-messages { flex: 1; overflow-y: auto; padding: 20px 28px; display: flex; flex-direction: column; gap: 10px; }
+  #chat-messages::-webkit-scrollbar { width: 8px; }
+  #chat-messages::-webkit-scrollbar-thumb { background: #2a3441; border-radius: 4px; }
+  .msg-row { display: flex; }
+  .msg-row.mine { justify-content: flex-end; }
+  .bubble {
+    max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 14px;
+    line-height: 1.5; font-family: 'SF Mono', Menlo, Consolas, monospace;
+  }
+  .msg-row.mine .bubble { background: #b98d42; color: #161e27; border-bottom-right-radius: 3px; }
+  .msg-row.theirs .bubble { background: #1b2430; color: #d8d2c4; border-bottom-left-radius: 3px; }
+  .bubble .time { display: block; font-size: 10px; opacity: 0.6; margin-top: 4px; }
+  #chat-input-row {
+    display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid #202b38;
+  }
+  #chat-input {
+    flex: 1; background: #0d1218; border: 1px solid #2a3441; border-radius: 20px;
+    color: #ece6da; padding: 10px 16px; outline: none; font-family: inherit; font-size: 14px;
+    resize: none; max-height: 100px;
+  }
+  #chat-send-btn {
+    background: #b98d42; color: #161e27; border: none; border-radius: 50%;
+    width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== ACCOUNT PICKER ===================== -->
+<div class="screen visible" id="screen-accounts">
+  <div class="card">
+    <div class="seal">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#161e27" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+    </div>
+    <h1>The Vault</h1>
+    <p class="sub mono">choose an account</p>
+    <div class="account-grid" id="account-grid"></div>
+    <div id="error-msg-accounts" class="mono"></div>
+  </div>
+</div>
+
+<!-- ===================== CREATE ACCOUNT ===================== -->
+<div class="screen" id="screen-create">
+  <div class="card">
+    <h1>New Account</h1>
+    <p class="sub mono">set a name, photo &amp; password</p>
+
+    <div class="avatar-picker">
+      <img id="avatar-preview-img" class="avatar-preview" style="display:none" />
+      <div id="avatar-preview-placeholder" class="avatar-preview-placeholder">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#566072" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>
+      </div>
+      <input type="file" id="avatar-input" accept="image/*" style="display:none" />
+      <button type="button" class="choose-photo-btn" id="choose-photo-btn">Choose photo</button>
+    </div>
+
+    <form id="create-form">
+      <label class="field-label">Name</label>
+      <input id="create-name" class="text-input" placeholder="e.g. Alex" autocomplete="off" />
+
+      <label class="field-label">Password</label>
+      <input id="create-password" class="text-input mono" type="password" placeholder="Choose a password" autocomplete="off" />
+
+      <label class="field-label">Confirm password</label>
+      <input id="create-password-confirm" class="text-input mono" type="password" placeholder="Repeat password" autocomplete="off" />
+
+      <button type="submit" class="btn-brass" id="create-btn">Create account</button>
+      <div id="error-msg-create" class="mono"></div>
+      <button type="button" class="back-link" id="create-cancel">← Back to accounts</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== ENTER PASSWORD ===================== -->
+<div class="screen" id="screen-password">
+  <div class="card">
+    <div class="identity-row">
+      <img id="password-avatar-img" class="avatar" style="display:none" />
+      <div id="password-avatar-placeholder" class="avatar-placeholder"></div>
+      <h1 id="password-name" style="margin-top:4px;">—</h1>
+    </div>
+    <form id="password-form">
+      <input id="password-input" class="text-input mono" type="password" placeholder="Password" autocomplete="off" autofocus style="text-align:center;" />
+      <button type="submit" class="btn-brass" id="password-btn">Unlock</button>
+      <div id="error-msg-password" class="mono"></div>
+      <button type="button" class="back-link" id="password-back">← Back to accounts</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app">
+  <div id="top-tabs">
+    <button class="tab-btn active" id="tab-notes-btn">Notes</button>
+    <button class="tab-btn" id="tab-chat-btn">Chat</button>
+  </div>
+
+  <div id="app-content">
+    <!-- ---- Notes view ---- -->
+    <div class="view visible" id="notes-view">
+      <div id="sidebar">
+        <div id="notes-header">
+          <div id="notes-header-top">
+            <button class="icon-circle" id="switch-account-btn" title="Switch account">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button class="icon-circle" id="more-menu-btn" title="More">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+            </button>
+          </div>
+          <h1 id="notes-title">My Notes</h1>
+          <div class="subtitle" id="notes-subtitle">vault encrypted &amp; secured</div>
+        </div>
+        <div id="notes-list"></div>
+        <div id="bottom-bar">
+          <div id="bottom-search-pill">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
+            <input id="search" placeholder="Search" />
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line></svg>
+          </div>
+          <button id="compose-btn" title="New note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="editor">
+        <div id="empty-editor">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#566072" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <div>Select or create an entry to begin.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- Chat view ---- -->
+    <div class="view" id="chat-view">
+      <div id="chat-sidebar">
+        <div id="sidebar-top">
+          <div style="font-size:11px; letter-spacing:0.1em; color:#7c8797; text-transform:uppercase; margin-bottom:14px;">Friends on this device</div>
+        </div>
+        <div id="friends-list"></div>
+      </div>
+
+      <div id="chat-thread">
+        <div id="empty-chat">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#566072" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+          <div>Pick a friend to start chatting.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  ACCOUNTS
+  Each account = { id, name, avatar, salt, verifier, publicKey, encPrivateKey }.
+  password -> PBKDF2 -> AES-256-GCM key, used to encrypt that account's own
+  notes AND to encrypt that account's ECDH private key at rest.
+
+  CHAT
+  Each account also gets an ECDH (P-256) keypair at creation. The public key
+  is stored in the clear (that's normal — public keys are meant to be
+  public). The private key is encrypted with the account's own password-
+  derived key, so it only exists in memory after that account logs in.
+
+  To message another account, the two accounts' ECDH keys produce an
+  identical shared secret (standard Diffie-Hellman), which becomes the
+  AES-GCM key for that conversation. Neither account ever needs to know the
+  other's password — messages are unreadable to anyone except the two
+  people in the conversation, including anyone else browsing this device's
+  storage directly.
+
+  Honest limits:
+  - This all lives in one local file with no server, so "chat" only works
+    between accounts that share the same device/browser storage (e.g. a
+    shared family computer) — not between separate people on separate
+    devices, since there's nothing to relay messages between them.
+  - It's solid, standard cryptography (PBKDF2 + AES-GCM + ECDH), but this is
+    a single hand-built file, not an audited product.
+*/
+
+const ACCOUNTS_KEY = "vault-accounts-v3";
+const AVATAR_MAX_DIM = 160;
+
+let accounts = [];
+let currentAccount = null;
+let currentPrivateKey = null; // CryptoKey, session-only
+let cryptoKey = null;
+let notes = [];
+let selectedId = null;
+let saveTimer = null;
+let pendingAvatarDataUrl = null;
+let activeFriendId = null;
+let chatKeyCache = {}; // friendId -> CryptoKey
+
+function startOfDay(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function groupNotesByDate(list) {
+  const today = startOfDay(Date.now());
+  const yesterday = today - 86400000;
+  const sevenDaysAgo = today - 7 * 86400000;
+  const thirtyDaysAgo = today - 30 * 86400000;
+
+  const groups = [
+    { label: "Today", items: [] },
+    { label: "Yesterday", items: [] },
+    { label: "Previous 7 Days", items: [] },
+    { label: "Previous 30 Days", items: [] },
+    { label: "Older", items: [] },
+  ];
+
+  list.forEach((n) => {
+    const day = startOfDay(n.updatedAt);
+    if (day >= today) groups[0].items.push(n);
+    else if (day >= yesterday) groups[1].items.push(n);
+    else if (day >= sevenDaysAgo) groups[2].items.push(n);
+    else if (day >= thirtyDaysAgo) groups[3].items.push(n);
+    else groups[4].items.push(n);
+  });
+
+  return groups.filter((g) => g.items.length > 0);
+}
+
+function previewText(n) {
+  const t = (n.content || "").trim().replace(/\s+/g, " ");
+  return t ? t.slice(0, 60) : "No additional text";
+}
+
+function showNotesList() {
+  document.getElementById("sidebar").style.display = "flex";
+  document.getElementById("editor").style.display = "none";
+  selectedId = null;
+  renderList();
+}
+
+function showNoteEditorScreen() {
+  document.getElementById("sidebar").style.display = "none";
+  document.getElementById("editor").style.display = "flex";
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+    " · " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatTime(ts) {
+  return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function initials(name) {
+  return (name || "?").trim().slice(0, 1).toUpperCase();
+}
+
+// ---------- Resilient storage (Claude storage API -> localStorage -> memory) ----------
+const memoryStore = {};
+
+async function storageGet(key) {
+  try {
+    if (window.storage && window.storage.get) {
+      const res = await window.storage.get(key, false);
+      return res ? res.value : null;
+    }
+  } catch (e) { /* missing key or API unavailable, fall through */ }
+  try {
+    const v = localStorage.getItem(key);
+    if (v !== null) return v;
+  } catch (e) { /* fall through */ }
+  return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+}
+
+async function storageSet(key, value) {
+  memoryStore[key] = value;
+  try {
+    if (window.storage && window.storage.set) {
+      await window.storage.set(key, value, false);
+      return true;
+    }
+  } catch (e) { /* fall through */ }
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (e) { /* fall through */ }
+  return true; // at least memory succeeded, persists for this session
+}
+
+// ---------- Crypto helpers ----------
+function bufToBase64(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+}
+function base64ToBuf(b64) {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
+    keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptString(text, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder();
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text));
+  const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(ciphertext), iv.length);
+  return bufToBase64(combined);
+}
+
+async function decryptString(b64, key) {
+  const combined = base64ToBuf(b64);
+  const iv = combined.slice(0, 12);
+  const ciphertext = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return new TextDecoder().decode(plain);
+}
+
+// ---------- Chat keypair helpers (ECDH P-256) ----------
+async function generateChatKeypair() {
+  return crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+}
+
+async function exportPublicKeyB64(publicKey) {
+  const raw = await crypto.subtle.exportKey("raw", publicKey);
+  return bufToBase64(raw);
+}
+
+async function importPublicKeyB64(b64) {
+  return crypto.subtle.importKey("raw", base64ToBuf(b64), { name: "ECDH", namedCurve: "P-256" }, true, []);
+}
+
+async function exportPrivateKeyB64(privateKey) {
+  const pkcs8 = await crypto.subtle.exportKey("pkcs8", privateKey);
+  return bufToBase64(pkcs8);
+}
+
+async function importPrivateKeyB64(b64) {
+  return crypto.subtle.importKey("pkcs8", base64ToBuf(b64), { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+}
+
+async function deriveSharedKey(myPrivateKey, theirPublicKey) {
+  return crypto.subtle.deriveKey(
+    { name: "ECDH", public: theirPublicKey },
+    myPrivateKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function conversationKey(idA, idB) {
+  return "chat:" + [idA, idB].sort().join(":");
+}
+
+// ---------- Accounts ----------
+async function loadAccounts() {
+  const raw = await storageGet(ACCOUNTS_KEY);
+  accounts = raw ? JSON.parse(raw) : [];
+}
+
+async function saveAccounts() {
+  await storageSet(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+function renderAccountGrid() {
+  const grid = document.getElementById("account-grid");
+  grid.innerHTML = "";
+
+  accounts.forEach((acc) => {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "account-tile";
+    tile.innerHTML = `
+      ${acc.avatar
+        ? `<img class="avatar" src="${acc.avatar}" />`
+        : `<div class="avatar-placeholder">${initials(acc.name)}</div>`}
+      <div class="account-name">${escapeHtml(acc.name)}</div>
+      <div class="delete-x" title="Delete account">×</div>
+    `;
+    tile.querySelector(".delete-x").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (confirm(`Delete account "${acc.name}" and all its notes? This can't be undone.`)) {
+        accounts = accounts.filter((a) => a.id !== acc.id);
+        await saveAccounts();
+        await storageSet("notes:" + acc.id, "");
+        renderAccountGrid();
+      }
+    });
+    tile.addEventListener("click", () => openPasswordScreen(acc));
+    grid.appendChild(tile);
+  });
+
+  const addTile = document.createElement("button");
+  addTile.type = "button";
+  addTile.className = "account-tile add-tile";
+  addTile.innerHTML = `
+    <div class="avatar-placeholder">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </div>
+    <div class="account-name">New</div>
+  `;
+  addTile.addEventListener("click", showCreateScreen);
+  grid.appendChild(addTile);
+}
+
+// ---------- Screen switching ----------
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("visible"));
+  document.getElementById(id).classList.add("visible");
+}
+
+function showAccountsScreen() {
+  document.getElementById("error-msg-accounts").textContent = "";
+  renderAccountGrid();
+  showScreen("screen-accounts");
+}
+
+function showCreateScreen() {
+  document.getElementById("create-name").value = "";
+  document.getElementById("create-password").value = "";
+  document.getElementById("create-password-confirm").value = "";
+  document.getElementById("error-msg-create").textContent = "";
+  pendingAvatarDataUrl = null;
+  document.getElementById("avatar-preview-img").style.display = "none";
+  document.getElementById("avatar-preview-placeholder").style.display = "flex";
+  showScreen("screen-create");
+}
+
+function openPasswordScreen(acc) {
+  currentAccount = acc;
+  document.getElementById("password-input").value = "";
+  document.getElementById("error-msg-password").textContent = "";
+  document.getElementById("password-name").textContent = acc.name;
+  const img = document.getElementById("password-avatar-img");
+  const ph = document.getElementById("password-avatar-placeholder");
+  if (acc.avatar) {
+    img.src = acc.avatar; img.style.display = "block"; ph.style.display = "none";
+  } else {
+    img.style.display = "none"; ph.style.display = "flex"; ph.textContent = initials(acc.name);
+  }
+  showScreen("screen-password");
+  setTimeout(() => document.getElementById("password-input").focus(), 50);
+}
+
+// ---------- Avatar picking ----------
+document.getElementById("choose-photo-btn").addEventListener("click", () => {
+  document.getElementById("avatar-input").click();
+});
+
+document.getElementById("avatar-input").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > height && width > AVATAR_MAX_DIM) {
+        height = Math.round(height * (AVATAR_MAX_DIM / width));
+        width = AVATAR_MAX_DIM;
+      } else if (height > AVATAR_MAX_DIM) {
+        width = Math.round(width * (AVATAR_MAX_DIM / height));
+        height = AVATAR_MAX_DIM;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      pendingAvatarDataUrl = canvas.toDataURL("image/jpeg", 0.7);
+      document.getElementById("avatar-preview-img").src = pendingAvatarDataUrl;
+      document.getElementById("avatar-preview-img").style.display = "block";
+      document.getElementById("avatar-preview-placeholder").style.display = "none";
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+// ---------- Create account ----------
+document.getElementById("create-cancel").addEventListener("click", showAccountsScreen);
+
+document.getElementById("create-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById("error-msg-create");
+  errEl.textContent = "";
+
+  const name = document.getElementById("create-name").value.trim();
+  const pw = document.getElementById("create-password").value;
+  const pwConfirm = document.getElementById("create-password-confirm").value;
+
+  if (!name) { errEl.textContent = "Please enter a name."; return; }
+  if (!pw) { errEl.textContent = "Please choose a password."; return; }
+  if (pw !== pwConfirm) { errEl.textContent = "Passwords don't match."; return; }
+  if (accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
+    errEl.textContent = "That name is already taken."; return;
+  }
+
+  const btn = document.getElementById("create-btn");
+  btn.disabled = true;
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await deriveKey(pw, salt);
+    const verifier = await encryptString("vault-ok", key);
+
+    const chatKeypair = await generateChatKeypair();
+    const publicKey = await exportPublicKeyB64(chatKeypair.publicKey);
+    const privB64 = await exportPrivateKeyB64(chatKeypair.privateKey);
+    const encPrivateKey = await encryptString(privB64, key);
+
+    const acc = {
+      id: uid(),
+      name,
+      avatar: pendingAvatarDataUrl || null,
+      salt: bufToBase64(salt),
+      verifier,
+      publicKey,
+      encPrivateKey,
+    };
+    accounts.push(acc);
+    await saveAccounts();
+    await storageSet("notes:" + acc.id, "");
+
+    // Log straight in since the password was just typed.
+    currentAccount = acc;
+    cryptoKey = key;
+    currentPrivateKey = chatKeypair.privateKey;
+    notes = [];
+    selectedId = null;
+    enterApp();
+  } catch (err) {
+    errEl.textContent = "Could not create account: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- Password entry ----------
+document.getElementById("password-back").addEventListener("click", showAccountsScreen);
+
+document.getElementById("password-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById("error-msg-password");
+  errEl.textContent = "";
+  const card = document.getElementById("screen-password").querySelector(".card");
+  const pw = document.getElementById("password-input").value;
+  const btn = document.getElementById("password-btn");
+
+  btn.disabled = true;
+  try {
+    const salt = base64ToBuf(currentAccount.salt);
+    const key = await deriveKey(pw, salt);
+    // Confirm the password is correct by decrypting the stored verifier.
+    // Wrong password -> AES-GCM auth tag mismatch -> throws.
+    await decryptString(currentAccount.verifier, key);
+
+    cryptoKey = key;
+    const privB64 = await decryptString(currentAccount.encPrivateKey, key);
+    currentPrivateKey = await importPrivateKeyB64(privB64);
+
+    const rawNotes = await storageGet("notes:" + currentAccount.id);
+    notes = rawNotes ? JSON.parse(await decryptString(rawNotes, key)) : [];
+    selectedId = notes.length ? notes[0].id : null;
+    enterApp();
+  } catch (err) {
+    errEl.textContent = "Incorrect password";
+    card.classList.add("shake");
+    document.getElementById("password-input").value = "";
+    document.getElementById("password-input").focus();
+    setTimeout(() => card.classList.remove("shake"), 420);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- Entering / leaving the app ----------
+function enterApp() {
+  document.getElementById("notes-title").textContent = currentAccount.name + "'s Notes";
+
+  chatKeyCache = {};
+  activeFriendId = null;
+  switchTab("notes");
+
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("visible"));
+  document.getElementById("app").classList.add("visible");
+  showNotesList();
+}
+
+document.getElementById("switch-account-btn").addEventListener("click", () => {
+  document.getElementById("app").classList.remove("visible");
+  currentAccount = null;
+  cryptoKey = null;
+  currentPrivateKey = null;
+  notes = [];
+  selectedId = null;
+  showAccountsScreen();
+});
+
+// ---------- Tabs ----------
+function switchTab(tab) {
+  document.getElementById("tab-notes-btn").classList.toggle("active", tab === "notes");
+  document.getElementById("tab-chat-btn").classList.toggle("active", tab === "chat");
+  document.getElementById("notes-view").classList.toggle("visible", tab === "notes");
+  document.getElementById("chat-view").classList.toggle("visible", tab === "chat");
+  if (tab === "chat") renderFriendsList();
+}
+document.getElementById("tab-notes-btn").addEventListener("click", () => switchTab("notes"));
+document.getElementById("tab-chat-btn").addEventListener("click", () => switchTab("chat"));
+
+// ---------- Notes persistence ----------
+function persist() {
+  const status = document.getElementById("notes-subtitle");
+  status.textContent = "Encrypting…";
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const encrypted = await encryptString(JSON.stringify(notes), cryptoKey);
+      await storageSet("notes:" + currentAccount.id, encrypted);
+      status.textContent = notes.length + (notes.length === 1 ? " note" : " notes") + " · encrypted";
+    } catch (e) {
+      status.textContent = "Save failed";
+    }
+  }, 400);
+}
+
+// ---------- Notes actions ----------
+function createNote() {
+  const n = { id: uid(), title: "Untitled entry", content: "", updatedAt: Date.now() };
+  notes.unshift(n);
+  selectedId = n.id;
+  persist();
+  renderList();
+  renderEditor();
+}
+
+function deleteNote(id) {
+  notes = notes.filter((n) => n.id !== id);
+  if (selectedId === id) selectedId = notes.length ? notes[0].id : null;
+  persist();
+  renderList();
+  renderEditor();
+}
+
+function editNote(id, patch) {
+  const n = notes.find((n) => n.id === id);
+  if (!n) return;
+  Object.assign(n, patch, { updatedAt: Date.now() });
+  persist();
+}
+
+// ---------- Notes rendering ----------
+function getFiltered() {
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  if (!q) return notes;
+  return notes.filter(
+    (n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
+  );
+}
+
+function renderList() {
+  const list = document.getElementById("notes-list");
+  const filtered = getFiltered();
+  list.innerHTML = "";
+
+  document.getElementById("notes-subtitle").textContent =
+    notes.length === 0 ? "No notes yet" : notes.length + (notes.length === 1 ? " note" : " notes");
+
+  if (filtered.length === 0) {
+    const div = document.createElement("div");
+    div.className = "empty-state";
+    div.innerHTML = notes.length === 0 ? "No entries yet. Tap + to create one." : "No matches found.";
+    list.appendChild(div);
+    return;
+  }
+
+  const groups = groupNotesByDate(filtered);
+  groups.forEach((group) => {
+    const label = document.createElement("div");
+    label.className = "group-label";
+    label.textContent = group.label;
+    list.appendChild(label);
+
+    const groupEl = document.createElement("div");
+    groupEl.className = "note-group";
+    group.items.forEach((n) => {
+      const item = document.createElement("div");
+      item.className = "note-item";
+      item.innerHTML = `
+        <div class="ntext">
+          <div class="title">${escapeHtml(n.title || "Untitled entry")}</div>
+          <div class="meta">
+            <span>${formatDate(n.updatedAt)}</span>
+            <span class="preview">${escapeHtml(previewText(n))}</span>
+          </div>
+        </div>
+      `;
+      item.addEventListener("click", () => {
+        selectedId = n.id;
+        showNoteEditorScreen();
+        renderEditor();
+      });
+      groupEl.appendChild(item);
+    });
+    list.appendChild(groupEl);
+  });
+}
+
+function renderEditor() {
+  const editor = document.getElementById("editor");
+  const selected = notes.find((n) => n.id === selectedId);
+
+  if (!selected) {
+    editor.innerHTML = `
+      <div id="empty-editor">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#566072" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        <div>Select or create an entry to begin.</div>
+      </div>
+    `;
+    return;
+  }
+
+  editor.innerHTML = `
+    <div id="editor-header">
+      <button class="icon-circle" id="editor-back-btn" title="Back to notes">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <input id="note-title" placeholder="Untitled entry" value="${escapeHtml(selected.title)}" style="font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;" />
+      <button id="delete-btn" title="Delete entry">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a1594a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+      </button>
+    </div>
+    <textarea id="note-content" placeholder="Write your note…" style="font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;">${escapeHtml(selected.content)}</textarea>
+  `;
+
+  document.getElementById("editor-back-btn").addEventListener("click", showNotesList);
+  document.getElementById("note-title").addEventListener("input", (e) => {
+    editNote(selected.id, { title: e.target.value });
+  });
+  document.getElementById("note-content").addEventListener("input", (e) => {
+    editNote(selected.id, { content: e.target.value });
+  });
+  document.getElementById("delete-btn").addEventListener("click", () => {
+    deleteNote(selected.id);
+    showNotesList();
+  });
+}
+
+document.getElementById("compose-btn").addEventListener("click", () => {
+  createNote();
+  showNoteEditorScreen();
+  renderEditor();
+});
+document.getElementById("more-menu-btn").addEventListener("click", () => {
+  createNote();
+  showNoteEditorScreen();
+  renderEditor();
+});
+document.getElementById("search").addEventListener("input", renderList);
+
+// ---------- Chat: friends list ----------
+function renderFriendsList() {
+  const list = document.getElementById("friends-list");
+  const friends = accounts.filter((a) => a.id !== currentAccount.id);
+  list.innerHTML = "";
+
+  if (friends.length === 0) {
+    const div = document.createElement("div");
+    div.className = "empty-state";
+    div.textContent = "No other accounts on this device yet. Create another account to chat with them.";
+    list.appendChild(div);
+    return;
+  }
+
+  friends.forEach((f) => {
+    const item = document.createElement("div");
+    item.className = "friend-item" + (f.id === activeFriendId ? " active" : "");
+    item.innerHTML = `
+      ${f.avatar ? `<img class="avatar" src="${f.avatar}" />` : `<div class="avatar-placeholder">${initials(f.name)}</div>`}
+      <div class="fname">${escapeHtml(f.name)}</div>
+    `;
+    item.addEventListener("click", () => openChat(f));
+    list.appendChild(item);
+  });
+}
+
+async function getSharedKey(friend) {
+  if (chatKeyCache[friend.id]) return chatKeyCache[friend.id];
+  const friendPublicKey = await importPublicKeyB64(friend.publicKey);
+  const key = await deriveSharedKey(currentPrivateKey, friendPublicKey);
+  chatKeyCache[friend.id] = key;
+  return key;
+}
+
+async function openChat(friend) {
+  activeFriendId = friend.id;
+  renderFriendsList();
+
+  const thread = document.getElementById("chat-thread");
+  thread.innerHTML = `
+    <div id="chat-header">
+      ${friend.avatar ? `<img class="avatar" src="${friend.avatar}" />` : `<div class="avatar-placeholder">${initials(friend.name)}</div>`}
+      <div class="fname">${escapeHtml(friend.name)}</div>
+    </div>
+    <div id="chat-messages"><div class="empty-state">Loading messages…</div></div>
+    <div id="chat-input-row">
+      <textarea id="chat-input" rows="1" placeholder="Write a message…"></textarea>
+      <button id="chat-send-btn" title="Send">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#161e27" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </div>
+  `;
+
+  document.getElementById("chat-send-btn").addEventListener("click", () => sendMessage(friend));
+  document.getElementById("chat-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(friend);
+    }
+  });
+
+  await renderMessages(friend);
+}
+
+async function loadMessages(friend) {
+  const key = await getSharedKey(friend);
+  const raw = await storageGet(conversationKey(currentAccount.id, friend.id));
+  const entries = raw ? JSON.parse(raw) : [];
+  const messages = [];
+  for (const entry of entries) {
+    try {
+      const plain = await decryptString(entry.ct, key);
+      const parsed = JSON.parse(plain);
+      messages.push({ senderId: entry.senderId, ts: entry.ts, text: parsed.text });
+    } catch (e) {
+      // undecryptable entry, skip
+    }
+  }
+  return messages;
+}
+
+async function renderMessages(friend) {
+  const container = document.getElementById("chat-messages");
+  try {
+    const messages = await loadMessages(friend);
+    if (messages.length === 0) {
+      container.innerHTML = `<div class="empty-state">No messages yet — say hi to ${escapeHtml(friend.name)}.</div>`;
+      return;
+    }
+    container.innerHTML = messages.map((m) => {
+      const mine = m.senderId === currentAccount.id;
+      return `
+        <div class="msg-row ${mine ? "mine" : "theirs"}">
+          <div class="bubble">${escapeHtml(m.text)}<span class="time">${formatTime(m.ts)}</span></div>
+        </div>
+      `;
+    }).join("");
+    container.scrollTop = container.scrollHeight;
+  } catch (e) {
+    container.innerHTML = `<div class="empty-state">Could not load messages: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function sendMessage(friend) {
+  const input = document.getElementById("chat-input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+
+  try {
+    const key = await getSharedKey(friend);
+    const ct = await encryptString(JSON.stringify({ text }), key);
+    const raw = await storageGet(conversationKey(currentAccount.id, friend.id));
+    const entries = raw ? JSON.parse(raw) : [];
+    entries.push({ senderId: currentAccount.id, ct, ts: Date.now() });
+    await storageSet(conversationKey(currentAccount.id, friend.id), JSON.stringify(entries));
+    await renderMessages(friend);
+  } catch (e) {
+    alert("Could not send message: " + e.message);
+  }
+}
+
+// ---------- Boot ----------
+window.addEventListener("error", (e) => {
+  const el = document.getElementById("error-msg-accounts");
+  if (el) el.textContent = "Error: " + e.message;
+});
+
+(async () => {
+  await loadAccounts();
+  showAccountsScreen();
+})();
+</script>
+
+</body>
+</html>
